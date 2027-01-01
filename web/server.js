@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { access, readdir, realpath, stat } from 'node:fs/promises';
+import { access, readdir, realpath, stat, unlink } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -198,12 +198,13 @@ async function listRecordings(rootDirectory, excludedChannelIds) {
   return recordings;
 }
 
-async function resolveRecording(rootDirectory, id) {
+async function resolveRecording(rootDirectory, id, excludedChannelIds) {
   if (!/^[A-Za-z0-9_-]{1,2048}$/.test(id)) return null;
   const relative = Buffer.from(id, 'base64url').toString('utf8');
   if (Buffer.from(relative).toString('base64url') !== id) return null;
   const parts = relative.split(path.sep);
   if (parts.length !== 3 || parts.some((part) => !part || part.startsWith('.'))) return null;
+  if (excludedChannelIds.some((channelId) => parts[1].startsWith(`${channelId}-`))) return null;
   if (!parts[2].toLowerCase().endsWith('.mp3')) return null;
 
   const absolutePath = path.resolve(rootDirectory, relative);
@@ -391,9 +392,26 @@ export function createWebServer({
           });
         }
 
+        const deleteRoute = pathname.match(/^\/api\/recordings\/([A-Za-z0-9_-]+)$/);
+        if (deleteRoute && request.method === 'DELETE') {
+          if (!request.headers.origin || !isSameOrigin(request)) {
+            return sendJson(response, 403, { error: 'Origin yoxlamasi ugursuz oldu.' });
+          }
+          const recording = await resolveRecording(rootDirectory, deleteRoute[1], excludedIds);
+          if (!recording) return sendJson(response, 404, { error: 'Audio fayli tapilmadi.' });
+
+          try {
+            await unlink(recording.filePath);
+          } catch (error) {
+            if (error.code === 'ENOENT') return sendJson(response, 404, { error: 'Audio fayli tapilmadi.' });
+            throw error;
+          }
+          return sendJson(response, 200, { deleted: true });
+        }
+
         const recordingRoute = pathname.match(/^\/api\/recordings\/([A-Za-z0-9_-]+)\/audio$/);
         if (recordingRoute && ['GET', 'HEAD'].includes(request.method)) {
-          const recording = await resolveRecording(rootDirectory, recordingRoute[1]);
+          const recording = await resolveRecording(rootDirectory, recordingRoute[1], excludedIds);
           if (!recording) return sendJson(response, 404, { error: 'Audio fayli tapilmadi.' });
 
           const range = getByteRange(request.headers.range, recording.details.size);

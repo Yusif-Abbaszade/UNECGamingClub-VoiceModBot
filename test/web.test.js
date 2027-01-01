@@ -43,6 +43,8 @@ test('protects recording APIs and serves the dashboard without exposing audio', 
     const recordingId = Buffer.from(path.relative(root, mp3Path)).toString('base64url');
     const unauthorizedAudio = await fetch(`${baseUrl}/api/recordings/${recordingId}/audio`);
     assert.equal(unauthorizedAudio.status, 401);
+    const unauthorizedDelete = await fetch(`${baseUrl}/api/recordings/${recordingId}`, { method: 'DELETE' });
+    assert.equal(unauthorizedDelete.status, 401);
 
     const dashboard = await fetch(baseUrl);
     assert.equal(dashboard.status, 200);
@@ -61,11 +63,36 @@ test('protects recording APIs and serves the dashboard without exposing audio', 
     assert.equal(data.total, 1);
     assert.equal(data.recordings[0].channel, 'lobby');
 
+    const excludedRecordingId = Buffer.from(path.relative(
+      root,
+      path.join(excludedDirectory, '01.01.2027-afk.mp3'),
+    )).toString('base64url');
+    const excludedDelete = await fetch(`${baseUrl}/api/recordings/${excludedRecordingId}`, {
+      method: 'DELETE',
+      headers: { Cookie: cookie, Origin: baseUrl },
+    });
+    assert.equal(excludedDelete.status, 404);
+
     const audioUrl = `${baseUrl}/api/recordings/${data.recordings[0].id}/audio`;
     const range = await fetch(audioUrl, { headers: { Cookie: cookie, Range: 'bytes=0-3' } });
     assert.equal(range.status, 206);
     assert.equal(await range.text(), 'fake');
     assert.equal(range.headers.get('content-range'), 'bytes 0-3/14');
+
+    const csrfDelete = await fetch(`${baseUrl}/api/recordings/${recordingId}`, {
+      method: 'DELETE',
+      headers: { Cookie: cookie, Origin: 'https://attacker.example' },
+    });
+    assert.equal(csrfDelete.status, 403);
+
+    const remove = await fetch(`${baseUrl}/api/recordings/${recordingId}`, {
+      method: 'DELETE',
+      headers: { Cookie: cookie, Origin: baseUrl },
+    });
+    assert.equal(remove.status, 200);
+    assert.deepEqual(await remove.json(), { deleted: true });
+    const missingAudio = await fetch(audioUrl, { headers: { Cookie: cookie } });
+    assert.equal(missingAudio.status, 404);
 
     const logout = await fetch(`${baseUrl}/api/logout`, {
       method: 'POST',

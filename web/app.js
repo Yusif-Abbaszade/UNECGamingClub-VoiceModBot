@@ -8,11 +8,14 @@ const channelFilter = document.querySelector('#channel-filter');
 const dateFilter = document.querySelector('#date-filter');
 const dateClear = document.querySelector('#clear-date');
 const template = document.querySelector('#recording-template');
+const deleteDialog = document.querySelector('#delete-dialog');
+const confirmDeleteButton = document.querySelector('#confirm-delete');
 const pageSize = 25;
 let currentPage = 1;
 let currentTotal = 0;
 let searchTimer;
 let requestSequence = 0;
+let recordingToDelete;
 
 function formatBytes(bytes) {
   if (!bytes) return '0 MB';
@@ -90,6 +93,11 @@ function renderRecording(recording) {
   const download = row.querySelector('.download-button');
   download.href = `${audioUrl}?download=1`;
   download.download = recording.name;
+  row.querySelector('.delete-button').addEventListener('click', () => {
+    recordingToDelete = recording;
+    document.querySelector('#delete-dialog-name').textContent = recording.name;
+    deleteDialog.showModal();
+  });
   return fragment;
 }
 
@@ -238,6 +246,23 @@ document.querySelector('#retry-button').addEventListener('click', () => loadReco
 document.querySelector('#load-more').addEventListener('click', () => {
   currentPage += 1;
   loadRecordings();
+});
+document.querySelector('#cancel-delete').addEventListener('click', () => deleteDialog.close());
+confirmDeleteButton.addEventListener('click', async () => {
+  if (!recordingToDelete || confirmDeleteButton.disabled) return;
+  confirmDeleteButton.disabled = true;
+  try {
+    await requestJson(`/api/recordings/${encodeURIComponent(recordingToDelete.id)}`, { method: 'DELETE' });
+    deleteDialog.close();
+    announce('Səs yazısı arxivdən silindi.');
+    recordingToDelete = null;
+    await loadRecordings({ reset: true });
+  } catch (error) {
+    if (!loginScreen.hidden) deleteDialog.close();
+    else announce(error.message);
+  } finally {
+    confirmDeleteButton.disabled = false;
+  }
 });
 document.addEventListener('keydown', (event) => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !appShell.hidden) {

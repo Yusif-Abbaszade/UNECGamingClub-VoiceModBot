@@ -105,8 +105,22 @@
         <button class="play-button" type="button" aria-label="Yazını dinlə"><span aria-hidden="true">▶</span></button>
         <div class="recording-info"><strong class="recording-name"></strong><span class="recording-meta"><span class="channel-pill"></span><span class="meta-dot">·</span><time class="recording-date"></time></span><audio class="audio-player" controls preload="none" hidden></audio></div>
         <div class="recording-size"></div>
-        <a class="download-button" aria-label="Yazını yüklə" title="Yüklə"><span aria-hidden="true">↓</span></a>
+        <div class="recording-actions">
+          <a class="download-button" aria-label="Yazını yüklə" title="Yüklə"><span aria-hidden="true">↓</span></a>
+          <button class="delete-button" type="button" aria-label="Yazını sil" title="Yazını sil"><span aria-hidden="true">×</span></button>
+        </div>
       </article>
     </template>
+    <dialog id="delete-dialog" class="delete-dialog" aria-labelledby="delete-dialog-title">
+      <form method="dialog">
+        <span class="dialog-icon" aria-hidden="true">×</span>
+        <h2 id="delete-dialog-title">Yazı silinsin?</h2>
+        <p><strong id="delete-dialog-name"></strong> faylı serverdən həmişəlik silinəcək. Bu əməliyyatı geri qaytarmaq mümkün deyil.</p>
+        <div class="dialog-actions">
+          <button id="cancel-delete" class="dialog-cancel" type="button">Ləğv et</button>
+          <button id="confirm-delete" class="dialog-confirm" type="button">Həmişəlik sil</button>
+        </div>
+      </form>
+    </dialog>
   </body>
 </html>

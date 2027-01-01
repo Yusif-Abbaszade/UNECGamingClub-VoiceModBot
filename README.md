@@ -58,7 +58,7 @@ Hər əlavə botu da eyni serverə dəvət edin. Bot sayını sonradan artırmaq
 
 ## Şəxsi web panel
 
-Web paneli əvvəlki `RECORDINGS_DIR` qovluğundakı MP3 yazılarını göstərir. Dinləmə, axtarış, kanal/tarix filtrləri və fayl yükləmə yalnız admin girişindən sonra açılır. Audio faylları statik web qovluğundan yayımlanmır; API sessiyanı yoxlayır.
+Web paneli əvvəlki `RECORDINGS_DIR` qovluğundakı MP3 yazılarını göstərir. Dinləmə, axtarış, kanal/tarix filtrləri, fayl yükləmə və yazını həmişəlik silmə yalnız admin girişindən sonra açılır. Silmə əvvəlcə təsdiq tələb edir. Audio faylları statik web qovluğundan yayımlanmır; API sessiyanı və silmə sorğusunun origin-ini yoxlayır. Silinmiş yazını paneldən bərpa etmək mümkün deyil.
 
 1. `.env` faylında `WEB_ADMIN_USERNAME` və ən azı 12 simvolluq, unikal `WEB_ADMIN_PASSWORD` təyin edin.
 2. `WEB_SESSION_SECRET` üçün ən azı 32 baytlıq yeni məxfi dəyər yaradın:
