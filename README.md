@@ -8,6 +8,7 @@ Bot xidməti seçilmiş Discord serverində insan iştirakçısı olan voice kan
 - Aktiv kanallar bot boşalana qədər qoşulma növbəsində saxlanılır. Növbədəki kanalın gözləmə müddəti yazılmır; bütün kanalların dərhal yazılması üçün bot sayını mümkün paralel kanal sayına çatdırın.
 - Hər yazı 6 saatlıq hissələrə bölünür. FFmpeg eyni səs axınını kəsmədən yeni MP3 faylına keçir.
 - Yazı aparmayan botlar `IDLE_CHANNEL_ID` ilə göstərilən voice kanalında səssiz və deaf vəziyyətdə gözləyir; bu kanal heç vaxt yazılmır.
+- `1547924314316083281` və `1548061547593469973` kanalları yazıdan xaric edilir. Əlavə istisnaları `EXCLUDED_CHANNEL_IDS`-ə vergüllə ayrılmış ID-lər kimi yazın.
 - Ad formatı `gg.aa.iiii-kanaladi.mp3` olur. Həmin gün növbəti hissələr `-02`, `-03` ilə sonlanır.
 - Tarixlər `Asia/Baku` saat qurşağına görə hesablanır.
 - Fayllar `RECORDINGS_DIR/<server-id>/<kanal-id>-<kanal-adi>/` altında saxlanır. Kanal ID-si eyni adlı kanalların fayllarının qarışmasının qarşısını alır.
@@ -54,3 +55,37 @@ Hər əlavə botu da eyni serverə dəvət edin. Bot sayını sonradan artırmaq
 5. Xidməti `npm start`-la, restart zamanı avtomatik bərpa olunan systemd service manager vasitəsilə işlədin.
 
 128 kbit/s MP3 üçün bir 6 saatlıq fayl təxminən 345 MB disk tutur. Həcmi eyni vaxtlı kanallar, saxlanma müddəti və boş disk ehtiyatına uyğun seçin. Disk dolduqda yazı uğursuz ola bilər; EBS boş yerinə monitorinq qurun.
+
+## Şəxsi web panel
+
+Web paneli əvvəlki `RECORDINGS_DIR` qovluğundakı MP3 yazılarını göstərir. Dinləmə, axtarış, kanal/tarix filtrləri və fayl yükləmə yalnız admin girişindən sonra açılır. Audio faylları statik web qovluğundan yayımlanmır; API sessiyanı yoxlayır.
+
+1. `.env` faylında `WEB_ADMIN_USERNAME` və ən azı 12 simvolluq, unikal `WEB_ADMIN_PASSWORD` təyin edin.
+2. `WEB_SESSION_SECRET` üçün ən azı 32 baytlıq yeni məxfi dəyər yaradın:
+
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
+```
+
+Nəticəni `.env`-də `WEB_SESSION_SECRET` kimi saxlayın; onu paylaşmayın. `WEB_PORT` standart olaraq `3000`, `WEB_HOST` isə `0.0.0.0`-dır. Paneli başlatmaq üçün:
+
+```powershell
+npm run web
+```
+
+Eyni kompüterdə `http://localhost:3000`, serverdə isə `http://SERVER_IP:3000` ünvanına keçin. Bu HTTP ünvanı yalnız lokal/etibarlı şəbəkə sınağı üçündür: internet üzərindən parol və audio şifrəsiz ötürülə bilər. İctimai istifadədən əvvəl Nginx/Caddy reverse proxy arxasında HTTPS qoşun, TLS sertifikatını quraşdırın, `.env`-də `WEB_COOKIE_SECURE=true`, `WEB_HOST=127.0.0.1`, `WEB_TRUST_PROXY=true` edin və firewall-da yalnız HTTPS portunu (adətən 443) açıq saxlayın. Panel və bot eyni EC2 instansında işləyirsə, `RECORDINGS_DIR` hər ikisi üçün eyni EBS qovluğuna baxmalıdır.
+
+Parol 5 uğursuz cəhddən sonra həmin IP üçün 15 dəqiqəlik məhdudlaşdırılır; giriş sessiyası 12 saatdan sonra bitir. HTTPS reverse proxy nümunə quruluşu:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name recordings.example.com;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}
+```

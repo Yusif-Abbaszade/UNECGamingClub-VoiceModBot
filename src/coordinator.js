@@ -1,5 +1,6 @@
 import { ChannelType } from 'discord.js';
 import { entersState, joinVoiceChannel, VoiceConnectionStatus } from '@discordjs/voice';
+import { DEFAULT_EXCLUDED_CHANNEL_IDS } from './channel-policy.js';
 import { ChannelRecorder } from './recorder.js';
 
 function channelKey(guildId, channelId) {
@@ -7,11 +8,19 @@ function channelKey(guildId, channelId) {
 }
 
 export class RecordingCoordinator {
-  constructor({ clients, guildId, idleChannelId, recordingsDir, logger = console }) {
+  constructor({
+    clients,
+    guildId,
+    idleChannelId,
+    excludedChannelIds = DEFAULT_EXCLUDED_CHANNEL_IDS,
+    recordingsDir,
+    logger = console,
+  }) {
     this.clients = clients;
     this.monitor = clients[0];
     this.guildId = guildId;
     this.idleChannelId = idleChannelId;
+    this.excludedChannelIds = new Set([...excludedChannelIds, idleChannelId]);
     this.recordingsDir = recordingsDir;
     this.logger = logger;
     this.workers = clients.map((client, index) => ({
@@ -75,7 +84,7 @@ export class RecordingCoordinator {
     if (!guild) throw new Error(`Configured guild ${this.guildId} is not available to the first bot`);
 
     const channels = [...guild.channels.cache.values()].filter((channel) =>
-      channel.id !== this.idleChannelId &&
+      !this.excludedChannelIds.has(channel.id) &&
       [ChannelType.GuildVoice, ChannelType.GuildStageVoice].includes(channel.type),
     );
     const active = new Map();

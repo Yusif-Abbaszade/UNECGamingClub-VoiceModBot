@@ -8,7 +8,8 @@
   },
   "scripts": {
     "start": "node src/main.js",
-    "build": "node --check src/main.js && node --check src/coordinator.js && node --check src/recorder.js && node --check src/segmented-writer.js && node --check src/pcm-mixer.js && node --check src/filenames.js",
+    "web": "node web/server.js",
+    "build": "node --check src/main.js && node --check src/coordinator.js && node --check src/channel-policy.js && node --check src/recorder.js && node --check src/segmented-writer.js && node --check src/pcm-mixer.js && node --check src/filenames.js && node --check web/server.js && node --check web/app.js",
     "test": "node --test"
   },
   "dependencies": {

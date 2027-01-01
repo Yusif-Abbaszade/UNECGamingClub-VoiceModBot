@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { allocateRecordingPath, formatBakuDate, sanitizeChannelName } from '../src/filenames.js';
 import { PcmMixer } from '../src/pcm-mixer.js';
+import { DEFAULT_EXCLUDED_CHANNEL_IDS, parseExcludedChannelIds } from '../src/channel-policy.js';
 
 test('formats the filename date in Azerbaijan time across a UTC date boundary', () => {
   assert.equal(formatBakuDate(Date.parse('2025-12-31T20:30:00.000Z')), '01.01.2026');
@@ -56,4 +57,10 @@ test('mixes concurrent speaker frames without clipping', () => {
 test('outputs silence when no speaker frame is available', () => {
   const mixer = new PcmMixer(() => {}, () => {});
   assert.deepEqual(mixer.mixFrame(), Buffer.alloc(3840));
+});
+
+test('excludes the idle and explicitly blocked voice channels from recording', () => {
+  const excluded = parseExcludedChannelIds('1547924314316083281');
+  assert.deepEqual(excluded, DEFAULT_EXCLUDED_CHANNEL_IDS);
+  assert.ok(excluded.includes('1548061547593469973'));
 });

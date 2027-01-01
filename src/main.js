@@ -1,8 +1,7 @@
 import 'dotenv/config';
 import { Client, GatewayIntentBits } from 'discord.js';
+import { DEFAULT_IDLE_CHANNEL_ID, parseExcludedChannelIds } from './channel-policy.js';
 import { RecordingCoordinator } from './coordinator.js';
-
-const DEFAULT_IDLE_CHANNEL_ID = '1547924314316083281';
 
 function readConfig() {
   const tokens = (process.env.DISCORD_BOT_TOKENS ?? '')
@@ -11,6 +10,10 @@ function readConfig() {
     .filter(Boolean);
   const guildId = process.env.DISCORD_GUILD_ID?.trim();
   const idleChannelId = process.env.IDLE_CHANNEL_ID?.trim() || DEFAULT_IDLE_CHANNEL_ID;
+  const excludedChannelIds = parseExcludedChannelIds(
+    idleChannelId,
+    process.env.EXCLUDED_CHANNEL_IDS ?? '',
+  );
   const recordingsDir = process.env.RECORDINGS_DIR?.trim() || './recordings';
 
   if (tokens.length === 0) throw new Error('Set at least one token in DISCORD_BOT_TOKENS');
@@ -24,7 +27,7 @@ function readConfig() {
     throw new Error('DISCORD_BOT_TOKENS contains duplicate tokens');
   }
 
-  return { tokens, guildId, idleChannelId, recordingsDir };
+  return { tokens, guildId, idleChannelId, excludedChannelIds, recordingsDir };
 }
 
 async function loginClient(token, index) {
