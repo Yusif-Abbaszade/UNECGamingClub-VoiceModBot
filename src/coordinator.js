@@ -1,6 +1,10 @@
 import { ChannelType } from 'discord.js';
 import { entersState, joinVoiceChannel, VoiceConnectionStatus } from '@discordjs/voice';
-import { DEFAULT_EXCLUDED_CHANNEL_IDS } from './channel-policy.js';
+import {
+  DEFAULT_EXCLUDED_CATEGORY_IDS,
+  DEFAULT_EXCLUDED_CHANNEL_IDS,
+  isRecordableVoiceChannel,
+} from './channel-policy.js';
 import { ChannelRecorder } from './recorder.js';
 
 function channelKey(guildId, channelId) {
@@ -21,6 +25,7 @@ export class RecordingCoordinator {
     this.guildId = guildId;
     this.idleChannelId = idleChannelId;
     this.excludedChannelIds = new Set([...excludedChannelIds, idleChannelId]);
+    this.excludedCategoryIds = new Set(DEFAULT_EXCLUDED_CATEGORY_IDS);
     this.recordingsDir = recordingsDir;
     this.logger = logger;
     this.workers = clients.map((client, index) => ({
@@ -84,8 +89,7 @@ export class RecordingCoordinator {
     if (!guild) throw new Error(`Configured guild ${this.guildId} is not available to the first bot`);
 
     const channels = [...guild.channels.cache.values()].filter((channel) =>
-      !this.excludedChannelIds.has(channel.id) &&
-      [ChannelType.GuildVoice, ChannelType.GuildStageVoice].includes(channel.type),
+      isRecordableVoiceChannel(channel, this.excludedChannelIds, this.excludedCategoryIds),
     );
     const active = new Map();
     for (const channel of channels) {
@@ -170,7 +174,7 @@ export class RecordingCoordinator {
     this.lastQueuedCount = queued.length;
   }
 
-  async stopWorker(worker) {
+  async stopWorker(worker, { park = true } = {}) {
     const recorder = worker.recorder;
     worker.recorder = null;
     worker.key = null;
@@ -182,7 +186,7 @@ export class RecordingCoordinator {
     }
 
     this.unparkWorker(worker);
-    if (!this.stopping) {
+    if (park && !this.stopping) {
       try {
         await this.parkWorker(worker);
       } catch (error) {
@@ -190,6 +194,52 @@ export class RecordingCoordinator {
       }
     }
     if (failure) throw failure;
+  }
+
+  getWorkerChannelId(worker) {
+    const voiceChannelId = worker.client.guilds?.cache
+      .get(this.guildId)
+      ?.voiceStates.cache.get(worker.client.user.id)
+      ?.channelId;
+    return (
+      voiceChannelId ??
+      worker.recorder?.channel?.id ??
+      worker.parkedConnection?.joinConfig.channelId ??
+      worker.key?.slice(worker.key.indexOf(':') + 1) ??
+      null
+    );
+  }
+
+  async leaveChannel(channelId) {
+    const leave = this.reconcileChain.then(async () => {
+      const workers = this.workers.filter(
+        (worker) => this.getWorkerChannelId(worker) === channelId,
+      );
+      for (const worker of workers) {
+        if (worker.key) this.failedChannels.add(worker.key);
+      }
+      await Promise.all(
+        workers.map((worker) => this.stopWorker(worker, { park: false })),
+      );
+      return workers.length;
+    });
+    this.reconcileChain = leave.catch((error) => {
+      this.logger.error(`[coordinator] could not leave voice channel ${channelId}: ${error.stack ?? error}`);
+    });
+    return leave;
+  }
+
+  async leaveAll() {
+    const leave = this.reconcileChain.then(async () => {
+      for (const key of this.activeChannels.keys()) this.failedChannels.add(key);
+      await Promise.all(
+        this.workers.map((worker) => this.stopWorker(worker)),
+      );
+    });
+    this.reconcileChain = leave.catch((error) => {
+      this.logger.error(`[coordinator] could not leave voice channels: ${error.stack ?? error}`);
+    });
+    await leave;
   }
 
   parkWorker(worker) {

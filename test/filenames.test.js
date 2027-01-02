@@ -3,9 +3,15 @@ import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { ChannelType } from 'discord.js';
 import { allocateRecordingPath, formatBakuDate, sanitizeChannelName } from '../src/filenames.js';
 import { PcmMixer } from '../src/pcm-mixer.js';
-import { DEFAULT_EXCLUDED_CHANNEL_IDS, parseExcludedChannelIds } from '../src/channel-policy.js';
+import {
+  DEFAULT_EXCLUDED_CATEGORY_IDS,
+  DEFAULT_EXCLUDED_CHANNEL_IDS,
+  isRecordableVoiceChannel,
+  parseExcludedChannelIds,
+} from '../src/channel-policy.js';
 
 test('formats the filename date in Azerbaijan time across a UTC date boundary', () => {
   assert.equal(formatBakuDate(Date.parse('2025-12-31T20:30:00.000Z')), '01.01.2026');
@@ -63,4 +69,24 @@ test('excludes the idle and explicitly blocked voice channels from recording', (
   const excluded = parseExcludedChannelIds('1547924314316083281');
   assert.deepEqual(excluded, DEFAULT_EXCLUDED_CHANNEL_IDS);
   assert.ok(excluded.includes('1548061547593469973'));
+});
+
+test('excludes voice channels under the private-room category', () => {
+  const [categoryId] = DEFAULT_EXCLUDED_CATEGORY_IDS;
+  assert.equal(
+    isRecordableVoiceChannel({
+      id: '222222222222222222',
+      type: ChannelType.GuildVoice,
+      parentId: categoryId,
+    }),
+    false,
+  );
+  assert.equal(
+    isRecordableVoiceChannel({
+      id: '333333333333333333',
+      type: ChannelType.GuildStageVoice,
+      parentId: null,
+    }),
+    true,
+  );
 });

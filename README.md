@@ -9,6 +9,9 @@ Bot xidməti seçilmiş Discord serverində insan iştirakçısı olan voice kan
 - Hər yazı 6 saatlıq hissələrə bölünür. FFmpeg eyni səs axınını kəsmədən yeni MP3 faylına keçir.
 - Yazı aparmayan botlar `IDLE_CHANNEL_ID` ilə göstərilən voice kanalında səssiz və deaf vəziyyətdə gözləyir; bu kanal heç vaxt yazılmır.
 - `1547924314316083281` və `1548061547593469973` kanalları yazıdan xaric edilir. Əlavə istisnaları `EXCLUDED_CHANNEL_IDS`-ə vergüllə ayrılmış ID-lər kimi yazın.
+- `1547763195794423888` kateqoriyasının altındakı bütün səs kanalları şəxsi otaq sayılır və yazılmır.
+- Server Administrator icazəsi olan istifadəçilər `ugcvoice!leave` yazanda yalnız özləri ilə eyni səs kanalında olan bot çıxır; admin səsdə deyilsə xəbərdarlıq alır. Bot həmin kanal boşalana qədər ora yenidən qoşulmur.
+- `ugcvoice!leaveall` bütün botları səs kanallarından çıxarıb `IDLE_CHANNEL_ID` ilə təyin olunmuş standart gözləmə kanalına qaytarır. Yazı gedirdisə, fayl çıxışdan əvvəl düzgün tamamlanır. Hər iki əmr yalnız Administrator icazəsi olan istifadəçilər üçündür.
 - Ad formatı `gg.aa.iiii-kanaladi.mp3` olur. Həmin gün növbəti hissələr `-02`, `-03` ilə sonlanır.
 - Tarixlər `Asia/Baku` saat qurşağına görə hesablanır.
 - Fayllar `RECORDINGS_DIR/<server-id>/<kanal-id>-<kanal-adi>/` altında saxlanır. Kanal ID-si eyni adlı kanalların fayllarının qarışmasının qarşısını alır.
@@ -40,8 +43,8 @@ Tokenləri `.env` xaricində paylaşmayın və Git-ə əlavə etməyin. Yeni bot
 Hər bot tətbiqi üçün:
 
 1. **Bot** bölməsində bot yaradın və tokeni əldə edin.
-2. **Privileged Gateway Intents**-dən heç birini aktivləşdirmək lazım deyil. Kod `Guilds` və `GuildVoiceStates` intent-lərindən istifadə edir.
-3. **OAuth2 > URL Generator** bölməsində `bot` scope-u və `View Channels`, `Connect` icazələrini seçin. Botu yazı aparılacaq serverə dəvət edin. Administrator icazəsi tələb olunmur.
+2. `DISCORD_BOT_TOKENS` siyahısındakı ilk bot üçün **Bot > Privileged Gateway Intents** bölməsində **Message Content Intent**-i aktiv edin. Əmr yalnız ilk bot tərəfindən oxunur.
+3. **OAuth2 > URL Generator** bölməsində `bot` scope-u və `View Channels`, `Connect`, `Send Messages` icazələrini seçin. Botu yazı aparılacaq serverə dəvət edin. Administrator icazəsi tələb olunmur.
 4. Bot səs qəbul etməlidir; onu Discord daxilində serverdə deaf etməyin. Proqram `selfDeaf: false` ilə qoşulur.
 
 Hər əlavə botu da eyni serverə dəvət edin. Bot sayını sonradan artırmaq üçün yeni tokeni vergüllə siyahıya əlavə edib xidməti yenidən başladın.

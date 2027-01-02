@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { Client, GatewayIntentBits } from 'discord.js';
+import { Client, GatewayIntentBits, PermissionFlagsBits } from 'discord.js';
 import { DEFAULT_IDLE_CHANNEL_ID, parseExcludedChannelIds } from './channel-policy.js';
 import { RecordingCoordinator } from './coordinator.js';
 
@@ -31,8 +31,12 @@ function readConfig() {
 }
 
 async function loginClient(token, index) {
+  const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates];
+  if (index === 0) {
+    intents.push(GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent);
+  }
   const client = new Client({
-    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates],
+    intents,
   });
   client.on('error', (error) => console.error(`[bot-${index + 1}] Discord client error:`, error));
 
@@ -69,11 +73,61 @@ async function main() {
   }
   console.info(`Voice recorder is monitoring server ${config.guildId} with ${clients.length} bot(s)`);
 
+  const onMessageCreate = async (message) => {
+    if (message.guildId !== config.guildId || message.author.bot) return;
+    const command = message.content.trim().toLowerCase();
+    if (!['ugcvoice!leave', 'ugcvoice!leaveall'].includes(command)) return;
+
+    const reply = (content) => message
+      .reply(content)
+      .catch((error) => console.error(`[command] could not reply to ${command}: ${error.stack ?? error}`));
+
+    if (!message.member?.permissions.has(PermissionFlagsBits.Administrator)) {
+      await reply('Bu komutu icra etməyə səlahiyyətiniz çatmır.');
+      return;
+    }
+
+    if (command === 'ugcvoice!leave') {
+      const voiceChannelId = monitor.guilds.cache
+        .get(config.guildId)
+        ?.voiceStates.cache.get(message.author.id)
+        ?.channelId;
+      if (!voiceChannelId) {
+        await reply('Səs kanalında deyilsiniz.');
+        return;
+      }
+
+      try {
+        const leftCount = await coordinator.leaveChannel(voiceChannelId);
+        await reply(
+          leftCount > 0
+            ? 'Səs kanalınızdakı bot kanaldan çıxarıldı.'
+            : 'Səs kanalınızda çıxarıla bilən səs botu yoxdur.',
+        );
+      } catch (error) {
+        console.error(`[command] ${command} failed: ${error.stack ?? error}`);
+        await reply('Botu səs kanalından çıxarmaq mümkün olmadı.');
+      }
+      return;
+    }
+
+    try {
+      await coordinator.leaveAll();
+      await reply('Bütün səs botları standart gözləmə kanalına keçirildi.');
+    } catch (error) {
+      console.error(`[command] ${command} failed: ${error.stack ?? error}`);
+      await reply('Botları standart gözləmə kanalına keçirmək mümkün olmadı.');
+    }
+  };
+  const monitor = clients[0];
+  monitor.on('messageCreate', onMessageCreate);
+
   let shuttingDown = false;
   const shutdown = async (signal) => {
     if (shuttingDown) return;
     shuttingDown = true;
     console.info(`Received ${signal}; finishing recordings`);
+    monitor.off('messageCreate', onMessageCreate);
     await coordinator.stop();
     for (const client of clients) client.destroy();
     process.exitCode = 0;
